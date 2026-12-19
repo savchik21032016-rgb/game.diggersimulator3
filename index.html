@@ -1,0 +1,298 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Digger 3D</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;padding:0;width:100%;height:100%;background:#090d14;color:#f1f5f9;font-family:system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+#hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:5;background:rgba(10,15,24,.82);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:6px 12px;font-size:12px;display:flex;gap:10px;align-items:center;pointer-events:none}
+#topb{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:6;display:flex;gap:6px}
+.tb{background:rgba(15,23,42,.88);color:#fff;border:1px solid #475569;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer}
+#msg{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(10,16,28,.94);border:1px solid #38bdf8;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:600;display:none;white-space:nowrap;pointer-events:none}
+#xh{position:fixed;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:4;pointer-events:none}
+#joyL{position:fixed;left:0;bottom:0;width:44vw;height:78vh;z-index:4}
+#lookR{position:fixed;right:0;bottom:0;width:56vw;height:86vh;z-index:3}
+#stickBase{position:fixed;width:100px;height:100px;border-radius:50%;background:rgba(15,23,42,.42);border:2px solid rgba(148,163,184,.45);display:none;z-index:5;pointer-events:none;transform:translate(-50%,-50%)}
+#stickKnob{position:absolute;left:50%;top:50%;width:42px;height:42px;border-radius:50%;background:rgba(56,189,248,.85);border:2px solid #fff;transform:translate(-50%,-50%)}
+#btnsR{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:10px;align-items:flex-end}
+.colB{display:flex;flex-direction:column;gap:8px}
+.ab{width:52px;height:52px;border-radius:50%;background:rgba(15,23,42,.82);border:1.5px solid #64748b;color:#fff;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ab.on{background:#0284c7;border-color:#7dd3fc}
+#actBtn{width:74px;height:74px;background:#16a34a;border:2px solid #86efac;font-size:11px}
+#slots{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:5px;background:rgba(10,15,24,.82);padding:5px 8px;border-radius:10px;border:1px solid #334155}
+.sl{padding:5px 9px;border-radius:7px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700}
+.sl.cur{background:#0284c7;color:#fff}
+#modal{position:fixed;inset:0;z-index:10;background:rgba(4,7,12,.86);display:none;align-items:center;justify-content:center;padding:12px}
+.card{background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;width:100%;max-width:450px;max-height:84vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.row{display:flex;justify-content:space-between;align-items:center;background:#1e293b;padding:8px 10px;border-radius:8px;gap:8px}
+.btn{background:#2563eb;color:#fff;border:0;border-radius:7px;padding:7px 11px;font-weight:700}
+.btn:disabled{background:#334155;color:#64748b}
+.btnW{width:100%;padding:10px;font-size:13px}
+#orient{position:fixed;inset:0;z-index:20;background:#070b12;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}
+@media (orientation:portrait) and (max-width:768px){#orient{display:flex}}
+.mgBar{width:100%;height:22px;background:#1e293b;border-radius:11px;overflow:hidden;position:relative;border:1px solid #475569}
+.mgZone{position:absolute;top:0;height:100%;background:rgba(34,197,94,.45)}
+.mgCur{position:absolute;top:0;width:6px;height:100%;background:#facc15}
+</style>
+<script src="https://cloudflare.com"></script>
+</head>
+<body>
+<div id="orient"><div style="font-size:38px">📱🔄</div><b>Поверни телефон горизонтально</b><span style="color:#94a3b8;font-size:13px">Управление под альбомный экран</span></div>
+<canvas id="c"></canvas><div id="xh"></div>
+<div id="hud">💰 <b id="uiM">60</b>₽ | 🎒 <b id="uiL">0</b>₽ | 🛠️ <b id="uiH">Руки</b> | 📍 <b id="uiZ">Улица 1</b></div>
+<div id="topb"><button class="tb" id="bInv">🎒 Рюкзак</button><button class="tb" id="bIbb">🗺️ ИББ (15)</button><button class="tb" id="bRst">🔄</button></div>
+<div id="msg"></div>
+<div id="joyL"></div><div id="lookR"></div>
+<div id="stickBase"><div id="stickKnob"></div></div>
+<div id="slots"><div class="sl cur" id="slHand">✋ Руки</div><div class="sl" id="slTool">🔧 Инструмент</div></div>
+<div id="btnsR">
+  <div class="colB"><div class="ab on" id="bTorch">🔦<br>СВЕТ</div><div class="ab" id="bCrouch">🧎<br>ПРИСЕД</div></div>
+  <div class="colB"><div class="ab" id="bSprint">🏃<br>БЕГ</div><div class="ab" id="actBtn">ЖМИ</div></div>
+</div>
+<div id="modal"><div class="card" id="mBody"></div></div>
+<script>
+const C=document.getElementById('c'),MD=document.getElementById('modal'),MB=document.getElementById('mBody');
+const renderer=new THREE.WebGLRenderer({canvas:C,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.18;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9ec5e8);
+scene.fog=new THREE.FogExp2(0x9ec5e8,0.0085);
+const camera=new THREE.PerspectiveCamera(72,window.innerWidth/window.innerHeight,0.1,260);
+window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
+
+const hemi=new THREE.HemisphereLight(0xdbeafe,0x475569,1.15);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfffbeb,1.15);sun.position.set(45,95,35);sun.castShadow=true;scene.add(sun);
+const torch=new THREE.SpotLight(0xfff7ed,1.6,34,Math.PI/4.5,0.45,1);
+camera.add(torch);camera.add(torch.target);torch.target.position.set(0,0,-5);scene.add(camera);
+
+function makeTex(fn,repX=1,repY=1){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;
+  const cx=cv.getContext('2d');fn(cx,256);
+  const img=cx.getImageData(0,0,256,256),d=img.data;
+  for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*16;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
+  cx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(cv);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repX,repY);
+  return t;
+}
+const texAsphalt=makeTex((c,s)=>{c.fillStyle='#333942';c.fillRect(0,0,s,s);c.fillStyle='rgba(15,23,42,.35)';c.beginPath();c.ellipse(90,110,48,26,.3,0,7);c.fill();c.strokeStyle='#1e293b';c.lineWidth=2;c.beginPath();c.moveTo(20,40);c.lineTo(140,190);c.stroke();},18,18);
+const texHouse=makeTex((c,s)=>{c.fillStyle='#8c7a6b';c.fillRect(0,0,s,s);c.strokeStyle='#5c4f44';c.lineWidth=3;for(let y=0;y<s;y+=64){c.beginPath();c.moveTo(0,y);c.lineTo(s,y);c.stroke();}for(let x=0;x<s;x+=64){c.beginPath();c.moveTo(x,0);c.lineTo(x,s);c.stroke();}for(let y=12;y<s;y+=64)for(let x=14;x<s;x+=64){c.fillStyle='#1e293b';c.fillRect(x,y,36,40);c.fillStyle=Math.random()>.55?'#fde68a':'#334155';c.fillRect(x+3,y+3,30,34);c.fillStyle='#e2e8f0';c.fillRect(x+17,y+3,2,34);}},4,3);
+const texConcrete=makeTex((c,s)=>{c.fillStyle='#64748b';c.fillRect(0,0,s,s);c.fillStyle='#1d4ed8';c.fillRect(0,170,s,86);c.fillStyle='#cbd5e1';c.fillRect(0,166,s,4);c.fillStyle='rgba(30,41,59,.3)';c.fillRect(30,20,40,90);c.fillRect(160,60,55,70);},2,1);
+const texRust=makeTex((c,s)=>{c.fillStyle='#4b5563';c.fillRect(0,0,s,s);c.fillStyle='#7c2d12';for(let i=0;i<18;i++)c.fillRect(Math.random()*s,Math.random()*s,28,12);c.strokeStyle='#1f2937';c.lineWidth=4;c.strokeRect(4,4,s-8,s-8);},1,1);
+const texLouvre=makeTex((c,s)=>{c.fillStyle='#090d14';c.fillRect(0,0,s,s);for(let y=8;y<s-8;y+=14){c.fillStyle='#475569';c.fillRect(8,y,s-16,8);c.fillStyle='#94a3b8';c.fillRect(8,y,s-16,2);}c.strokeStyle='#64748b';c.lineWidth=8;c.strokeRect(4,4,s-8,s-8);},1,1);
+
+const MAT={
+  road:new THREE.MeshStandardMaterial({map:texAsphalt,roughness:.75,bumpMap:texAsphalt,bumpScale:.04}),
+  house:new THREE.MeshStandardMaterial({map:texHouse,roughness:.85,bumpMap:texHouse,bumpScale:.05}),
+  conc:new THREE.MeshStandardMaterial({map:texConcrete,roughness:.8,bumpMap:texConcrete,bumpScale:.04}),
+  rust:new THREE.MeshStandardMaterial({map:texRust,roughness:.65,metalness:.45,bumpMap:texRust,bumpScale:.05}),
+  louvre:new THREE.MeshStandardMaterial({map:texLouvre,roughness:.5,metalness:.7,bumpMap:texLouvre,bumpScale:.08}),
+  germa:new THREE.MeshStandardMaterial({color:0x0369a1,roughness:.45,metalness:.65}),
+  crate:new THREE.MeshStandardMaterial({color:0x4d5d38,roughness:.75}),
+  shop:new THREE.MeshStandardMaterial({color:0x0284c7,roughness:.4}),
+  dealer:new THREE.MeshStandardMaterial({color:0x92400e,roughness:.7})
+};
+
+const S={money:60,lootVal:0,bag:[],tools:{},activeTool:null,zone:'street',curBB:1,torchOn:true,crouch:false,sprint:false,x:0,y:1.7,z:6,yaw:0,pitch:0,vx:0,vz:0,bob:0,gps:null,alert:0,savedX:0,savedZ:6};
+const TOOLS=[
+  {id:'crowbar',n:'Фомка',p:180,desc:'Простые ВШ и гермы'},
+  {id:'wrench',n:'Разводной ключ',p:240,desc:'Болты ВШ-грибков и ГК'},
+  {id:'mask',n:'Противогаз ИП-4',p:420,desc:'Защита в спецблоках'},
+  {id:'bolt',n:'Армейский болторез',p:650,desc:'Замки ББ 6-11'},
+  {id:'hydro',n:'Гидравлический разжим',p:950,desc:'Заклинившие гермы'},
+  {id:'cutter',n:'Газовый резак',p:1250,desc:'Заваренные ББ 12-15'}
+];
+
+const LOOT_POOL=[
+  [
+Используйте код с осторожностью.
+{n:'Противогаз ГП-5',p:45,c:0x4b5563},{n:'Сумка ПМГ',p:35,c:0x6b7280},
+{n:'Аптечка АИ-2',p:60,c:0xea580c},{n:'ИПП-8 пакет',p:30,c:0x9ca3af},
+{n:'Банка тушёнки',p:40,c:0xb45309},{n:'Фонарь ФОС',p:55,c:0xd97706}
+],
+[
+{n:'Дозиметр ДП-5В',p:190,c:0x374151},{n:'Фильтр ФП-100',p:130,c:0x15803d},
+{n:'Рация Р-105',p:240,c:0x3f6212},{n:'Противогаз ПМГ-2',p:110,c:0x475569},
+{n:'Медный кабель',p:150,c:0xb45309},{n:'Плакат ГО',p:95,c:0xdc2626}
+],
+[
+{n:'Самоспасатель ИП-4М',p:380,c:0x0284c7},{n:'Прибор ВПХР',p:450,c:0x4d7c0f},
+{n:'Сейф-ящик связи',p:550,c:0x1e3a8a},{n:'Ящик ЗИП',p:320,c:0x65a30d},
+{n:'Свинцовый блок',p:290,c:0x334155},{n:'Радиометр ДП-2',p:490,c:0x0f766e}
+]
+];
+const worldGrp=new THREE.Group();scene.add(worldGrp);
+let colliders=[],interactables=[],grannies=[],curAction=null,mgTimer=null,msgT=null;
+const bbs=[];
+const BB_NAMES=['Школьное ББ','Подвальное ББ','Дворовое ББ','Заводское ББ','Больничное ББ','Районное Убежище','Узел Связи','ББ-7 «Склад»','ББ-8 «Гаражи»','ББ-9 «Депо»','ББ-10 «НИИ»','Спецблок А-1','Бункер Штаба','Объект ГО-13','Цитадель ГО'];
+for(let i=1;i<=15;i++){
+const st=Math.ceil(i/3);
+const tier=i<=5?1:i<=11?2:3;
+const side=(i%2===0)?1:-1;
+const x=side*(10+(i%3)*5);
+const z=(st-1)*34+((i-1)%3)*10-6;
+bbs.push({id:i,name:BB_NAMES[i-1],st,tier,x,z,open:false,vshOpen:false,looted:[]});
+}
+function showMsg(txt){
+const el=document.getElementById('msg');
+el.textContent=txt;el.style.display='block';
+clearTimeout(msgT);
+msgT=setTimeout(()=>{el.style.display='none';},2600);
+}
+function addBox(x,y,z,w,h,d,mat,col=true){
+const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;
+worldGrp.add(m);
+if(col)colliders.push({minX:x-w/2-0.45,maxX:x+w/2+0.45,minZ:z-d/2-0.45,maxZ:z+d/2+0.45});
+return m;
+}
+function clearWorld(){
+while(worldGrp.children.length)worldGrp.remove(worldGrp.children[0]);
+colliders=[];interactables=[];grannies=[];
+}
+function buildStreet(){
+S.zone='street';
+scene.background=new THREE.Color(0x9ec5e8);
+scene.fog=new THREE.FogExp2(0x9ec5e8,0.0085);
+hemi.intensity=1.15;sun.intensity=1.15;
+addBox(0,-0.5,75,66,1,200,MAT.road,false);
+addBox(-32,4,75,2,8,200,MAT.conc,true);
+addBox(32,4,75,2,8,200,MAT.conc,true);
+addBox(0,4,-24,66,8,2,MAT.conc,true);
+addBox(0,4,174,66,8,2,MAT.conc,true);
+for(let st=0;st<5;st++){
+const zBase=st*34+6;
+addBox(-23,7,zBase,12,14,22,MAT.house,true);
+addBox(23,7,zBase,12,14,22,MAT.house,true);
+const baseDoorL=addBox(-16.8,1.2,zBase-4,0.4,2.4,1.6,MAT.rust,false);
+interactables.push({type:'basement',x:-16.2,z:zBase-4,r:2.6,mesh:baseDoorL});
+const baseDoorR=addBox(16.8,1.2,zBase+4,0.4,2.4,1.6,MAT.rust,false);
+interactables.push({type:'basement',x:16.2,z:zBase+4,r:2.6,mesh:baseDoorR});
+}
+addBox(-7,1.6,1.5,3.2,3.2,3.2,MAT.shop,true);
+interactables.push({type:'shop',x:-7,z:3.8,r:3.2});
+addBox(7,1.4,1.5,2.8,2.8,2.8,MAT.dealer,true);
+interactables.push({type:'dealer',x:7,z:3.8,r:3.2});
+for(const bb of bbs){
+const isMush=bb.id%3===0;
+if(isMush){
+const cyl=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,1.5,12),MAT.conc);
+cyl.position.set(bb.x,0.75,bb.z);worldGrp.add(cyl);
+const cap=new THREE.Mesh(new THREE.ConeGeometry(1.7,0.8,12),MAT.rust);
+cap.position.set(bb.x,1.8,bb.z);worldGrp.add(cap);
+}else{
+addBox(bb.x,0.9,bb.z,2.4,1.8,2.4,MAT.conc,true);
+addBox(bb.x,1.0,bb.z+1.22,1.6,1.1,0.1,MAT.louvre,false);
+}
+colliders.push({minX:bb.x-1.5,maxX:bb.x+1.5,minZ:bb.z-1.5,maxZ:bb.z+1.5});
+interactables.push({type:'vsh',bbId:bb.id,isMushroom:isMush,open:bb.vshOpen,x:bb.x,z:bb.z,r:3.2});
+}
+for(let i=0;i<6;i++){
+const gx=(i%2===0?-6:6);
+const gz=18+i*26;
+const gMesh=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.45,1.3,8),new THREE.MeshStandardMaterial({color:0x7e22ce}));
+body.position.y=0.65;gMesh.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.28,8,8),new THREE.MeshStandardMaterial({color:0xfed7aa}));
+head.position.y=1.45;gMesh.add(head);
+gMesh.position.set(gx,0,gz);
+worldGrp.add(gMesh);
+grannies.push({x:gx,z:gz,dir:1,minZ:gz-10,maxZ:gz+10,mesh:gMesh});
+}
+}
+function enterInterior(type,bbId=1){
+if(S.zone==='street'){S.savedX=S.x;S.savedZ=S.z;}
+clearWorld();
+S.zone=type;S.curBB=bbId;
+scene.background=new THREE.Color(0x06090f);
+scene.fog=new THREE.FogExp2(0x06090f,0.032);
+hemi.intensity=0.25;sun.intensity=0.1;
+if(type==='basement'){
+addBox(0,-0.5,0,18,1,24,MAT.conc,false);
+addBox(0,3.5,0,18,0.5,24,MAT.conc,false);
+addBox(-9,1.7,0,0.6,3.6,24,MAT.conc,true);
+addBox(9,1.7,0,0.6,3.6,24,MAT.conc,true);
+addBox(0,1.7,-12,18,3.6,0.6,MAT.conc,true);
+addBox(0,1.7,12,18,3.6,0.6,MAT.conc,true);
+addBox(0,1.3,11.5,1.8,2.6,0.4,MAT.rust,false);
+interactables.push({type:'exitStreet',x:0,z:10.5,r:2.8});
+const nearBB=bbs[Math.min(14,Math.max(0,Math.floor((S.savedZ+10)/34)*3))];
+addBox(0,1.3,-11.4,2.2,2.6,0.5,MAT.germa,false);
+interactables.push({type:'bbDoor',bbId:nearBB.id,x:0,z:-10.2,r:3.0});
+spawnLoot(0,3,[-5,5],[-7,6]);
+S.x=0;S.z=8;S.yaw=0;
+}else if(type==='pipe'){
+addBox(0,-0.5,0,5,1,22,MAT.rust,false);
+addBox(0,2.6,0,5,0.4,22,MAT.rust,false);
+addBox(-2.5,1.2,0,0.4,2.6,22,MAT.rust,true);
+addBox(2.5,1.2,0,0.4,2.6,22,MAT.rust,true);
+addBox(0,1.2,11,5,2.6,0.4,MAT.rust,true);
+addBox(0,1.2,-11,5,2.6,0.4,MAT.rust,true);
+addBox(0,1.1,10.5,1.6,2.2,0.4,MAT.louvre,false);
+interactables.push({type:'exitStreet',x:0,z:9.5,r:2.6});
+addBox(0,1.1,-10.5,1.6,1.6,0.5,MAT.germa,false);
+interactables.push({type:'valveToBB',bbId,x:0,z:-9.5,r:2.8});
+S.x=0;S.z=7.5;S.yaw=0;
+}else if(type==='bb'){
+const bb=bbs[bbId-1];
+addBox(0,-0.5,0,26,1,32,MAT.conc,false);
+addBox(0,3.8,0,26,0.5,32,MAT.conc,false);
+addBox(-13,1.8,0,0.6,3.8,32,MAT.conc,true);
+addBox(13,1.8,0,0.6,3.8,32,MAT.conc,true);
+addBox(0,1.8,-16,26,3.8,0.6,MAT.conc,true);
+addBox(0,1.8,16,26,3.8,0.6,MAT.conc,true);
+addBox(-5,1.6,0,1.2,3.4,1.2,MAT.conc,true);
+addBox(5,1.6,0,1.2,3.4,1.2,MAT.conc,true);
+addBox(-5,1.6,-8,1.2,3.4,1.2,MAT.conc,true);
+addBox(5,1.6,-8,1.2,3.4,1.2,MAT.conc,true);
+addBox(0,1.3,15.5,2.2,2.6,0.5,MAT.germa,false);
+interactables.push({type:'exitStreet',x:0,z:14.2,r:3.0});
+spawnLoot(bb.tier-1,4+bb.tier*2,[-10,10],[-13,11]);
+S.x=0;S.z=12;S.yaw=0;
+showMsg(bb.name+' — Уровень '+bb.tier);
+}
+}
+function exitToStreet(){
+clearWorld();
+buildStreet();
+S.x=S.savedX;S.z=S.savedZ;
+showMsg('Вышел на поверхность');
+}
+function spawnLoot(tierIdx,count,rx,rz){
+const pool=LOOT_POOL[Math.min(2,Math.max(0,tierIdx))];
+for(let i=0;i<count;i++){
+const item=pool[Math.floor(Math.random()pool.length)];
+const lx=rx[0]+Math.random()(rx[1]-rx[0]);
+const lz=rz[0]+Math.random()*(rz[1]-rz[0]);
+const box=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.4,0.55),new THREE.MeshStandardMaterial({color:item.c,roughness:.5}));
+box.position.set(lx,0.25,lz);
+worldGrp.add(box);
+interactables.push({type:'pickup',x:lx,z:lz,r:2.3,mesh:box,item});
+}
+}
+function openModal(mode){
+MD.style.display='flex';
+let h='';
+if(mode==='shop'){
+h+='🛠️ Лавка снаряженияБаланс: '+S.money+'₽';
+for(const t of TOOLS){
+const owned=!!S.tools[t.id];
+h+=''+t.n+'
+'+t.desc+''
++'<button class="btn" '+(owned||S.money<t.p?'disabled':'')+' onclick="buyTool(''+t.id+'')">'+(owned?'Куплено':t.p+'₽')+'';
+}
+}else if(mode==='dealer'){
+h+='🕵️ Скупщик хабараВ рюкзаке на: '+S.lootVal+'₽ ('+S.bag.length+' шт.)';
+if(S.bag.length===0)h+='Рюкзак пуст. Ищи хабар в подвалах и ББ!';
+else h+='Продать весь хабар за '+S.lootVal+'₽';
+}else if(mode==='inv'){
+h+='🎒 Рюкзак и инстр
