@@ -295,7 +295,190 @@ h+='🕵️ Скупщик хабараВ рюкзаке на: '+S.lootVal+'₽ 
 if(S.bag.length===0)h+='Рюкзак пуст. Ищи хабар в подвалах и ББ!';
 else h+='Продать весь хабар за '+S.lootVal+'₽';
 }else if(mode==='inv'){
-h+='🎒 Рюкзак и инструменты
+h+='🎒 Рюкзак и инструменты;
+  const ownedList=TOOLS.filter(t=>S.tools[t.id]);
+if(ownedList.length){
+h+='Инструменты (нажми чтобы взять в руки):';
+for(const t of ownedList){
+const cur=S.activeTool===t.id;
+h+=''+t.n+''+(cur?'В руках':'Взять')+'';
+}
+}
+h+='Хабар ('+S.lootVal+'₽):';
+if(!S.bag.length)h+='Пусто';
+else for(const it of S.bag)h+=''+it.n+''+it.p+'₽';
+}else if(mode==='ibb'){
+h+='🗺️ ИББ — Карта убежищ (15)Нажми для GPS-метки';
+for(const b of bbs){
+const act=S.gps===b.id;
+h+='ББ-'+b.id+': '+b.name+'
+Улица '+b.st+' • Сложность '+b.tier+''
++''+(act?'Откл. GPS':'GPS')+'';
+}
+}
+h+='Закрыть';
+MB.innerHTML=h;
+}
+window.closeModal=()=>{MD.style.display='none';clearInterval(mgTimer);};
+window.buyTool=(id)=>{
+const t=TOOLS.find(x=>x.id===id);
+if(!t||S.money<t.p||S.tools[id])return;
+S.money-=t.p;S.tools[id]=true;S.activeTool=id;
+updateToolUI();openModal('shop');showMsg('Куплено: '+t.n);
+};
+window.sellAll=()=>{
+S.money+=S.lootVal;const v=S.lootVal;
+S.bag=[];S.lootVal=0;openModal('dealer');showMsg('Продано на +'+v+'₽');
+};
+window.equipTool=(id)=>{
+S.activeTool=id;updateToolUI();openModal('inv');
+};
+window.setGps=(id)=>{
+S.gps=(S.gps===id)?null:id;closeModal();
+if(S.gps)showMsg('GPS наведён на ББ-'+id);
+};
+function updateToolUI(){
+const t=TOOLS.find(x=>x.id===S.activeTool);
+document.getElementById('uiH').textContent=t?t.n:'Руки';
+document.getElementById('slHand').classList.toggle('cur',!S.activeTool);
+document.getElementById('slTool').classList.toggle('cur',!!S.activeTool);
+}
+function openBreachGame(title,onSuccess){
+MD.style.display='flex';
+const zStart=25+Math.random()35,zWidth=22;
+let pos=0,dir=1;
+MB.innerHTML='🔓 Взлом: '+title+'Останови бегунок в зелёной зоне!'
++''
++'ВСКРЫТЬ!'
++'Отмена';
+clearInterval(mgTimer);
+mgTimer=setInterval(()=>{
+pos+=dir2.4;
+if(pos>=98){pos=98;dir=-1;}
+if(pos<=0){pos=0;dir=1;}
+const el=document.getElementById('mgC');
+if(el)el.style.left=pos+'%';
+},20);
+document.getElementById('mgHit').onclick=()=>{
+clearInterval(mgTimer);
+closeModal();
+if(pos>=zStart&&pos<=zStart+zWidth)onSuccess();
+else showMsg('Сорвалось! Попробуй ещё раз');
+};
+}
+// Управление джойстиком и камерой
+let joyId=null,joyOX=0,joyOY=0,joyDX=0,joyDY=0;
+const joyL=document.getElementById('joyL'),sBase=document.getElementById('stickBase'),sKnob=document.getElementById('stickKnob');
+joyL.addEventListener('touchstart',e=>{
+const t=e.changedTouches[0];joyId=t.identifier;joyOX=t.clientX;joyOY=t.clientY;
+sBase.style.left=joyOX+'px';sBase.style.top=joyOY+'px';sBase.style.display='block';
+sKnob.style.transform='translate(-50%,-50%)';
+});
+joyL.addEventListener('touchmove',e=>{
+for(const t of e.changedTouches)if(t.identifier===joyId){
+const dx=t.clientX-joyOX,dy=t.clientY-joyOY,d=Math.min(40,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
+const kx=Math.cos(a)*d,ky=Math.sin(a)*d;
+sKnob.style.transform='translate(calc(-50% + '+kx+'px),calc(-50% + '+ky+'px))';
+joyDX=kx/40;joyDY=ky/40;
+}
+});
+const endJoy=e=>{for(const t of e.changedTouches)if(t.identifier===joyId){joyId=null;joyDX=0;joyDY=0;sBase.style.display='none';}};
+joyL.addEventListener('touchend',endJoy);joyL.addEventListener('touchcancel',endJoy);
+let lookId=null,lookLX=0,lookLY=0;
+const lookR=document.getElementById('lookR');
+lookR.addEventListener('touchstart',e=>{const t=e.changedTouches[0];lookId=t.identifier;lookLX=t.clientX;lookLY=t.clientY;});
+lookR.addEventListener('touchmove',e=>{
+for(const t of e.changedTouches)if(t.identifier===lookId){
+S.yaw-=(t.clientX-lookLX)*0.0055;
+S.pitch=Math.max(-1.3,Math.min(1.3,S.pitch-(t.clientY-lookLY)*0.0055));
+lookLX=t.clientX;lookLY=t.clientY;
+}
+});
+const endLook=e=>{for(const t of e.changedTouches)if(t.identifier===lookId)lookId=null;};
+lookR.addEventListener('touchend',endLook);lookR.addEventListener('touchcancel',endLook);
+// Клавиатура для теста на ПК
+const keys={};
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'&&curAction)curAction();});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+// Кнопки интерфейса
+document.getElementById('bTorch').onclick=function(){S.torchOn=!S.torchOn;torch.visible=S.torchOn;this.classList.toggle('on',S.torchOn);};
+document.getElementById('bCrouch').onclick=function(){S.crouch=!S.crouch;if(S.crouch)S.sprint=false;this.classList.toggle('on',S.crouch);document.getElementById('bSprint').classList.remove('on');};
+document.getElementById('bSprint').onclick=function(){S.sprint=!S.sprint;if(S.sprint)S.crouch=false;this.classList.toggle('on',S.sprint);document.getElementById('bCrouch').classList.remove('on');};
+document.getElementById('actBtn').onclick=()=>{if(curAction)curAction();};
+document.getElementById('bInv').onclick=()=>openModal('inv');
+document.getElementById('bIbb').onclick=()=>openModal('ibb');
+document.getElementById('bRst').onclick=()=>{if(S.zone!=='street')exitToStreet();else{S.x=0;S.z=6;showMsg('Возврат на старт');}};
+document.getElementById('slHand').onclick=()=>{S.activeTool=null;updateToolUI();};
+document.getElementById('slTool').onclick=()=>{
+const first=TOOLS.find(t=>S.tools[t.id]);
+if(first){S.activeTool=first.id;updateToolUI();}else showMsg('Купи инструмент в Лавке!');
+};
+buildStreet();
+function loop(){
+requestAnimationFrame(loop);
+let mx=joyDX,mz=joyDY;
+if(keys['KeyW']||keys['ArrowUp'])mz=-1;
+if(keys['KeyS']||keys['ArrowDown'])mz=1;
+if(keys['KeyA']||keys['ArrowLeft'])mx=-1;
+if(keys['KeyD']||keys['ArrowRight'])mx=1;
+const spd=S.crouch?0.055:(S.sprint?0.19:0.115);
+const sin=Math.sin(S.yaw),cos=Math.cos(S.yaw);
+S.vx=(mxcos+mzsin)spd;
+S.vz=(-mxsin+mz*cos)*spd;
+let nx=S.x+S.vx,nz=S.z+S.vz;
+for(const c of colliders){
+if(nx>c.minX&&nx<c.maxX&&S.z>c.minZ&&S.z<c.maxZ)nx=S.x;
+if(S.x>c.minX&&S.x<c.maxX&&nz>c.minZ&&nz<c.maxZ)nz=S.z;
+}
+S.x=nx;S.z=nz;
+if(Math.hypot(S.vx,S.vz)>0.01)S.bob+=0.18;
+S.y+=((S.crouch?1.05:1.7)+Math.sin(S.bob)*0.04-S.y)*0.2;
+camera.position.set(S.x,S.y,S.z);
+camera.rotation.order='YXZ';
+camera.rotation.y=S.yaw;
+camera.rotation.x=S.pitch;
+if(S.zone==='street'){
+document.getElementById('uiZ').textContent='Улица '+Math.max(1,Math.min(5,Math.floor((S.z+10)/34)+1));
+for(const g of grannies){
+g.z+=g.dir*0.035;
+if(g.z>g.maxZ)g.dir=-1;
+if(g.z<g.minZ)g.dir=1;
+g.mesh.position.z=g.z;
+if(Math.hypot(g.x-S.x,g.z-S.z)<8.5&&!S.crouch&&(S.activeTool||Math.hypot(S.vx,S.vz)>0.12)){
+S.alert+=0.8;
+if(S.alert>=100){
+S.alert=0;const fine=Math.min(S.money,50);S.money-=fine;S.bag.length=0;S.lootVal=0;S.x=0;S.z=6;
+showMsg('Бабушка вызвала ЧОП! Штраф -'+fine+'₽');
+}
+}
+}
+S.alert=Math.max(0,S.alert-0.25);
+}else{
+document.getElementById('uiZ').textContent=S.zone==='basement'?'Подвал':(S.zone==='pipe'?'ВШ #'+S.curBB:'ББ-'+S.curBB);
+}
+curAction=null;
+const actBtn=document.getElementById('actBtn');
+let best=null,bestD=99;
+for(const o of interactables){
+const d=Math.hypot(o.x-S.x,o.z-S.z);
+if(d<o.r&&d<bestD){best=o;bestD=d;}
+}
+if(best){
+if(best.type==='shop'){actBtn.textContent='ЛАВКА';curAction=()=>openModal('shop');}
+else if(best.type==='dealer'){actBtn.textContent='БАРЫГА';curAction=()=>openModal('dealer');}
+else if(best.type==='basement'){actBtn.textContent='ПОДВАЛ';curAction=()=>enterInterior('basement');}
+else if(best.type==='exitStreet'){actBtn.textContent='ВЫЙТИ';curAction=exitToStreet;}
+else if(best.type==='pickup'){actBtn.textContent='ВЗЯТЬ';curAction=()=>{worldGrp.remove(best.mesh);const idx=interactables.indexOf(best);if(idx>-1)interactables.splice(idx,1);S.bag.push(best.item);S.lootVal+=best.item.p;showMsg('+'+best.item.n+' ('+best.item.p+'₽)');};}
+else if(best.type==='vsh'){const bb=bbs[best.bbId-1];if(best.open){actBtn.textContent=best.isMushroom?'В ГРИБ':'В ВШ';curAction=()=>enterInterior('pipe',best.bbId);}else{actBtn.textContent='ВСКРЫТЬ';curAction=()=>{if(bb.tier===3&&!S.tools.cutter)return showMsg('Нужен Газовый резак!');if(bb.tier===2&&!S.tools.bolt&&!S.tools.cutter)return showMsg('Нужен Болторез!');if(!S.tools.crowbar&&!S.tools.wrench&&!S.tools.bolt&&!S.tools.cutter)return showMsg('Нужен инструмент из Лавки!');openBreachGame(best.isMushroom?'ВШ-гриб':'Жалюзи ВШ',()=>{best.open=true;bb.vshOpen=true;showMsg('Вентиляция вскрыта!');});};}}
+else if(best.type==='valveToBB'){const bb=bbs[best.bbId-1];actBtn.textContent='КЛАПАН';curAction=()=>{if(bb.tier===3&&!S.tools.mask)return showMsg('Нужен Противогаз ИП-4');openBreachGame('Гермоклапан ГК',()=>enterInterior('bb',best.bbId));};}
+else if(best.type==='bbDoor'){const bb=bbs[best.bbId-1];if(bb.open){actBtn.textContent='В ББ '+bb.id;curAction=()=>enterInterior('bb',bb.id);}else{actBtn.textContent='ГЕРМА';curAction=()=>{if(bb.tier===3&&!S.tools.cutter)return showMsg('Нужен Газовый резак');if(bb.tier===2&&!S.tools.hydro&&!S.tools.cutter)return showMsg('Нужен Разжим');if(!S.tools.crowbar&&!S.tools.hydro&&!S.tools.cutter)return showMsg('Нужна Фомка');openBreachGame('Гермодверь ББ '+bb.id,()=>{bb.open=true;showMsg('Гермодверь отжата!');});};}}
+}else actBtn.textContent='ЖМИ';
+if(S.gps&&S.zone==='street'){
+const t=bbs[S.gps-1];
+document.getElementById('uiZ').textContent='ББ-'+t.id+': '+Math.round(Math.hypot(t.x-S.x,t.z-S.z))+'м';
+}
+document.getElementById('uiM').textContent=S.money;
+
   tVal;
 renderer.render(scene,camera);
 }
